@@ -1,0 +1,20 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function authorized() {
+      let email = request.auth.token.email;
+      let pair = firestore.get(/databases/(default)/documents/config/private_pair).data.emails;
+      let user = firestore.get(/databases/(default)/documents/allowed_users/$(email)).data;
+      return request.auth != null && pair.size() == 2 && email in pair &&
+        user.isAuthorized == true && user.uid == request.auth.uid && user.email == email;
+    }
+    match /duo_primary_room/{folder}/{filename} {
+      allow read: if authorized();
+      allow create: if authorized() && request.resource.size <= 100 * 1024 * 1024 + 128 &&
+        request.resource.metadata.room == 'duo_primary_room' &&
+        request.resource.metadata.encrypted == 'v2' &&
+        request.resource.contentType == 'application/octet-stream';
+      allow update, delete: if false;
+    }
+  }
+}

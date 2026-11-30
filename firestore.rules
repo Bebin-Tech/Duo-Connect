@@ -1,0 +1,113 @@
+rules_version = '2';
+// device_keys/{email}: pair-visible X25519 public key only. Private keys never
+// leave Android secure storage. uid/email are immutable; version is 1;
+// publicKey is a base64-encoded 32-byte key; updatedAt is a server timestamp.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+    function authorized() {
+      let email = request.auth.token.email;
+      let pair = get(/databases/$(database)/documents/config/private_pair).data.emails;
+      let user = get(/databases/$(database)/documents/allowed_users/$(email)).data;
+      return signedIn() && pair.size() == 2 && email in pair &&
+        user.isAuthorized == true && user.uid == request.auth.uid && user.email == email;
+    }
+    function partner(email, uid) {
+      let user = get(/databases/$(database)/documents/allowed_users/$(email)).data;
+      let pair = get(/databases/$(database)/documents/config/private_pair).data.emails;
+      return email in pair && email != request.auth.token.email &&
+        user.uid == uid && user.isAuthorized == true;
+    }
+    match /config/{document} {
+      allow read, write: if false;
+    }
+    function validDeviceKey(data, email) {
+      return data.keys().hasAll(['uid', 'email', 'publicKey', 'version', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'publicKey', 'version', 'updatedAt']) &&
+        data.uid == request.auth.uid && data.email == email &&
+        data.publicKey is string && data.publicKey.matches('^[A-Za-z0-9+/]{43}=$') &&
+        data.version == 1 && data.updatedAt == request.time;
+    }
+    match /device_keys/{email} {
+      allow get: if authorized();
+      allow list, delete: if false;
+      allow create: if authorized() && email == request.auth.token.email &&
+        validDeviceKey(request.resource.data, email);
+      allow update: if authorized() && email == request.auth.token.email &&
+        validDeviceKey(request.resource.data, email) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email;
+    }
+    match /allowed_users/{email} {
+      // An enrolled Firebase identity may read its own record for verification.
+      allow get: if signedIn() && (email == request.auth.token.email || authorized());
+      allow list, write: if false;
+    }
+    match /presence/{email} {
+      allow read: if authorized();
+      allow create, update: if authorized() && email == request.auth.token.email &&
+        request.resource.data.uid == request.auth.uid && request.resource.data.email == email;
+      allow delete: if false;
+    }
+    match /typing_status/duo_primary_room {
+      allow read, create, update: if authorized();
+      allow delete: if false;
+    }
+    match /rooms/duo_primary_room {
+      allow read, create, update: if authorized();
+      allow delete: if false;
+      match /messages/{message} {
+        allow read: if authorized();
+        allow create: if authorized() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.resource.data.senderEmail == request.auth.token.email &&
+          partner(request.resource.data.receiverEmail, request.resource.data.receiverId) &&
+          request.resource.data.status == 'sent' &&
+          request.resource.data.isDeleted == false && request.resource.data.isEdited == false &&
+          request.resource.data.type in ['text', 'image', 'video', 'audio', 'document'] &&
+          request.resource.data.content is string;
+        allow update: if authorized() && (
+          (resource.data.senderId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['content', 'isEdited', 'editedAt', 'isDeleted', 'deletedAt'])) ||
+          (resource.data.receiverId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+            ((resource.data.status == 'sent' && request.resource.data.status in ['delivered', 'read']) ||
+             (resource.data.status == 'delivered' && request.resource.data.status == 'read')))
+        );
+        allow delete: if false;
+      }
+    }
+    match /calls/{call} {
+      allow read: if authorized();
+      allow create: if authorized() && request.resource.data.callerId == request.auth.uid &&
+        request.resource.data.callerEmail == request.auth.token.email &&
+        partner(request.resource.data.receiverEmail, request.resource.data.receiverId) &&
+        request.resource.data.status == 'offering' && request.resource.data.type in ['audio', 'video'];
+      allow update: if authorized() && (
+        (resource.data.receiverId == request.auth.uid &&
+          resource.data.status == 'offering' &&
+          request.resource.data.status in ['answered', 'rejected'] &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['answer', 'status', 'answeredAt', 'endedAt'])) ||
+        ((resource.data.callerId == request.auth.uid || resource.data.receiverId == request.auth.uid) &&
+          resource.data.status in ['offering', 'answered', 'ringing'] &&
+          request.resource.data.status == 'ended' &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'durationSeconds', 'endedAt']))
+      );
+      allow delete: if false;
+      match /{side}/{candidate} {
+        allow read: if authorized() && side in ['callerCandidates', 'receiverCandidates'];
+        allow create: if authorized() &&
+          ((side == 'callerCandidates' &&
+            get(/databases/$(database)/documents/calls/$(call)).data.callerId == request.auth.uid) ||
+           (side == 'receiverCandidates' &&
+            get(/databases/$(database)/documents/calls/$(call)).data.receiverId == request.auth.uid));
+        allow update, delete: if false;
+      }
+    }
+  }
+}
