@@ -79,3 +79,12 @@ Continued the existing project. The latest source, implementation details, exact
 ## Current GitHub snapshot — 30 November 2026
 
 Latest owner-phone APK is build 7. See [PHONE_TEST_STATUS.md](PHONE_TEST_STATUS.md) for the consolidated evidence and unresolved work; this supersedes earlier build-number and notification-pass interpretations. A refreshed phone push registration matches Firebase, but recent push delivery remains inconsistent. The user could not restart the phone for the next diagnostic. Physical unplugged testing and all second-account/device tests remain pending. No completion claim is made.
+
+
+## Second account authorized — 1 December 2026
+
+After an explicit yes to creating and authorizing the second account, `jeya6368@gmail.com` was created in Firebase Auth and bound to its generated UID in `allowed_users`. The server pair and AppConfig now contain the owner and this friend email. Readback verified the enabled Auth account, authorization binding, and pair. The owner authorization record was preserved. No email was sent, no friend device keys were invented, and no second-phone installation/testing occurred. Password setup is pending. The earlier save-only choice and placeholder state are superseded by this later approval; see PHONE_TEST_STATUS.md for details.
+
+## Latest shared-device checkpoint — 1 December 2026
+
+Both iQOO and Samsung now have standalone, non-debuggable release build 11. The Samsung update preserved the signed-in account and reopened with encryption ready; no ADB reverse mappings were present. Latest automated validation: 21 tests pass and static analysis is clean. Two-way readable messaging/read receipts and short voice-call tests are detailed in PHONE_TEST_STATUS.md. Samsung currently reports five pending messages despite a validated network; this is unresolved. Final unplugged/reboot acceptance, production push sending, Storage/media provisioning and TURN remain open. Earlier sections are historical; see the current checkpoint in PHONE_TEST_STATUS.md for current status.

@@ -11,7 +11,7 @@ class AppConfig {
   // Replace these with the actual 2 emails agreed upon by you and your partner.
   // -------------------------------------------------------------
   static const String user1Email = 'bbebinr@gmail.com';
-  static const String user2Email = 'user2@duoconnect.private';
+  static const String user2Email = 'jeya6368@gmail.com';
 
   static const List<String> authorizedEmails = [user1Email, user2Email];
 

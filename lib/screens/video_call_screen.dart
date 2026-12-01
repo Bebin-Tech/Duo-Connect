@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../core/utils/date_formatter.dart';
 import '../models/call_model.dart';
 import '../providers/call_provider.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/call_action_button.dart';
 
 class VideoCallScreen extends StatelessWidget {
@@ -64,7 +65,16 @@ class VideoCallScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 20),
                           Text(
-                            activeCall?.callerName.toUpperCase() ?? 'PARTNER',
+                            activeCall
+                                    ?.peerDisplayName(
+                                      context
+                                              .read<AuthProvider>()
+                                              .currentUser
+                                              ?.uid ??
+                                          '',
+                                    )
+                                    .toUpperCase() ??
+                                'PARTNER',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,

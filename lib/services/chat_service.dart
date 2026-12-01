@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../core/crypto/key_manager.dart';
 import '../core/storage/outbox_store.dart';
+import '../core/storage/outbox_recipient_migration.dart';
 import 'durable_outbox.dart';
 import 'storage_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -98,12 +99,27 @@ class ChatService {
       await KeyManager.writeSecret(keyName, encoded);
     }
     if (_owner != uid) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user?.uid != uid) return;
+    final store = OutboxStore(
+      directory: directory,
+      key: SecretKey(base64Decode(encoded)),
+    );
+    for (final entry in await store.readAll()) {
+      if (_owner != uid || FirebaseAuth.instance.currentUser?.uid != uid) {
+        return;
+      }
+      final migrated = migrateLegacyRecipient(
+        entry,
+        ownerId: uid,
+        ownerEmail: user!.email ?? '',
+      );
+      if (!identical(entry, migrated)) await store.put(migrated);
+    }
+    if (_owner != uid) return;
     _outbox = DurableOutbox(
       ownerId: uid,
-      store: OutboxStore(
-        directory: directory,
-        key: SecretKey(base64Decode(encoded)),
-      ),
+      store: store,
       publish: _publishQueued,
       onChanged: () => _changes.add(null),
     );

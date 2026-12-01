@@ -17,6 +17,14 @@ class CallModel {
   final int durationSeconds;
   final DateTime? endedAt;
 
+  String peerDisplayName(String currentUserId) {
+    if (currentUserId == callerId) return receiverEmail.split('@').first;
+    if (currentUserId == receiverId) {
+      return callerName.isNotEmpty ? callerName : callerEmail.split('@').first;
+    }
+    return 'Partner';
+  }
+
   CallModel({
     required this.id,
     required this.callerId,

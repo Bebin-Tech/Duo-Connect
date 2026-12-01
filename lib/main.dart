@@ -39,6 +39,7 @@ void handleNotification(String? payload) {
   if (payload == null) return;
   final context = appNavigatorKey.currentContext;
   if (context == null ||
+      !NotificationService().navigationReady ||
       context.read<AuthProvider>().status != AuthStatus.authenticated) {
     NotificationService().retainPayload(payload);
     return;

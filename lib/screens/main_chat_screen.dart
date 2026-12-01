@@ -35,6 +35,7 @@ class _MainChatScreenState extends State<MainChatScreen>
     // Initialize Chat & Call Listeners
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      NotificationService().setNavigationReady(true);
       NotificationService().deliverPending();
       final auth = Provider.of<AuthProvider>(context, listen: false);
       final user = auth.currentUser;
@@ -57,6 +58,7 @@ class _MainChatScreenState extends State<MainChatScreen>
 
   @override
   void dispose() {
+    NotificationService().setNavigationReady(false);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

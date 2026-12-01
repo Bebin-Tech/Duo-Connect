@@ -2,7 +2,9 @@
 
 Existing Android Flutter project for private communication between two accounts. Development continues from the Antigravity implementation; the screens and architecture have been retained.
 
-**Status: owner-phone release candidate, not production ready.** The existing Firebase project and first account are configured. The owner phone has passed authenticated cloud access, encrypted outbox recovery after process restart, actual network-loss storage, local/foreground/background notification receipt, microphone diagnostics, and camera preview. Recent push delivery is inconsistent and requires further diagnosis. Two-person delivery/calls and backend provisioning remain pending. See [PHONE_TEST_STATUS.md](PHONE_TEST_STATUS.md) for exact evidence, APK details, limitations, and the current unplugged-test result. The friend's account/device remains untouched.
+**Status: build 11 test candidate, not production ready.** Both accounts are authorized and have signed in on physical Android phones. Readable two-way messaging, read receipts, durable queue recovery and short voice calls have been tested. The user confirmed two-way sound on one owner-initiated call; reverse-call sound was not checked. See [PHONE_TEST_STATUS.md](PHONE_TEST_STATUS.md) for exact evidence and remaining limitations. Final unplugged/reboot acceptance and reliable automatic background alerts remain pending.
+
+The release APK runs directly on Android and connects to hosted Firebase services. It does not require USB, ADB, a running computer or a local development server. Internet access is required for remote messaging and call signaling. Offline messages are encrypted and saved locally, then retried while the app runs or when reopened; background retry after Android kills the process is not implemented. Bluetooth/Wi-Fi Direct calls are not implemented.
 
 ## Local checks (PowerShell)
 
@@ -26,7 +28,7 @@ Android configuration uses Gradle 8.14, Android Gradle Plugin 8.11.1, Java 17 by
 - Firestore: `(default)`, Standard / Native, Mumbai (`asia-south1`), free tier.
 - Email/password sign-in enabled; anonymous sign-in disabled.
 - Account 1: `bbebinr@gmail.com`; its Firebase UID is bound in the administrator-managed `allowed_users` record.
-- Account 2: pending. The placeholder slot in AppConfig and `config/private_pair` has **no Auth account or authorization record** and cannot access data.
+- Account 2: `jeya6368@gmail.com`, created and authorized on 1 December 2026 after explicit approval. AppConfig and the server pair now use this address. Password setup and Samsung sign-in are verified. The Samsung requires the ARMv7-compatible APK; two-phone acceptance testing remains in progress.
 - Android client settings are saved in `android/app/google-services.json` and `lib/config/firebase_options.dart`. These are public client configuration, not service-account credentials.
 - Private-access rules and composite indexes deployed. Rules compiled and passed the Firebase validator; broader emulator security tests remain pending.
 - Cloud Storage and paid billing were not provisioned. FCM client setup exists, but server push delivery remains unfinished.
@@ -35,9 +37,9 @@ Android configuration uses Gradle 8.14, Android Gradle Plugin 8.11.1, Java 17 by
 
 Choose a notification permission option. At DuoConnect's login screen, use **Forgot Password?**, enter `bbebinr@gmail.com`, and choose **Send Link**. Set a password using Firebase's email, then sign in on your phone. The owner has completed password setup and signed in successfully. The initial reset link had an empty API-key parameter and was repaired using the same project's verified web key; fresh outbound reset emails still need retesting before relying on this flow for the friend. No initial password was disclosed or saved in the project. Never send passwords in chat.
 
-### Add the friend later
+### Authorized pair
 
-Obtain the friend's email, create their Firebase Auth account, and add their actual UID/email with `isAuthorized: true` to `allowed_users/<lowercase-email>`. Replace the pending email in both `lib/config/app_config.dart` and the `config/private_pair.emails` array. Rebuild the same APK for both phones. Changing the pair emails also changes the inherited derivation key, so test messages from an earlier pair configuration may no longer decrypt; production key management must be replaced before private use.
+AppConfig and the administrator-managed `config/private_pair` contain the two approved accounts. Authorization records bind each email to its actual Firebase UID. Do not replace either account casually: device identities, peer verification and old encrypted messages require a deliberate migration. Historical owner outbox entries targeting the original placeholder are migrated to the approved friend without changing their IDs or timestamps.
 
 ### Firebase CLI commands (PowerShell)
 
@@ -67,16 +69,16 @@ The official Firebase MCP server can also be accessed through `tools/firebase_mc
 
 ## Before using real private conversations
 
-The inherited encryption key is derived from public email addresses and a fixed string. Shared-file uploads currently use `putFile` without encrypting the bytes, and media widgets fetch download URLs directly. This does **not** satisfy the original end-to-end encryption requirement. Implement authenticated per-pair key provisioning, secure key persistence and encrypted media upload/download/rendering before private use. Existing tests verify the AES primitive's round trip and tamper handling, not a production key-management protocol.
+New messages use device X25519 identities and derived AES-GCM keys persisted through secure storage. Peer keys use first-use pinning and safety numbers; changed keys require approval. The inherited public-derived cipher remains only for reading legacy data. Attachment bytes are encrypted before upload and decrypted before rendering, but full media transfer remains untested because Cloud Storage is not provisioned. Key recovery, device replacement and security-rule attack tests remain open.
 
-Push-notification receipt exists, but a trusted server/Cloud Function sender, background handling and notification navigation still need implementation. Calls currently have only STUN servers; configure a TURN service with short-lived credentials from a trusted server for reliable communication across different networks. See the full remaining task list in the status document.
+Client notification receipt is implemented, but normal message/call alerts still require a deployed trusted push sender. Diagnostic push tests do not provide that backend. Cold notification navigation needs a clean physical retest. Calls currently have only STUN servers; TURN with short-lived credentials is needed for reliable communication across restrictive networks. See the full remaining task list in the status document.
 
 ## Release and installation
 
 A locally built release APK currently uses the inherited debug signing configuration. Configure a private release keystore and signing properties outside source control before distribution. Do not commit passwords, keystores or service-account credentials.
 
 ```powershell
-flutter build apk --release
+flutter build apk --release --target-platform android-arm,android-arm64
 adb install -r build\app\outputs\flutter-apk\app-release.apk
 ```
 

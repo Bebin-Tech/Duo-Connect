@@ -28,6 +28,12 @@ class NotificationService {
   static const channelMessagesId = 'duo_messages_channel';
   static const channelCallsId = 'duo_calls_channel';
   Function(String? payload)? onNotificationTapped;
+  bool _navigationReady = false;
+  bool get navigationReady => _navigationReady;
+  void setNavigationReady(bool ready) {
+    _navigationReady = ready;
+  }
+
   Future<void>? _localReady;
   StreamSubscription? _foregroundSub;
   StreamSubscription? _openedSub;
@@ -45,6 +51,7 @@ class NotificationService {
   }
 
   void deliverPending() {
+    if (!_navigationReady) return;
     final payload = _pending;
     if (payload != null) {
       _pending = null;

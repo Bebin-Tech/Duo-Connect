@@ -2,7 +2,7 @@ name: duo_connect
 description: "DuoConnect - Production-Quality Private Two-Person Secure Communication App"
 publish_to: 'none'
 
-version: 1.0.0+7
+version: 1.0.0+11
 
 environment:
   sdk: ^3.11.5
